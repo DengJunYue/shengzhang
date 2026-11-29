@@ -57,6 +57,10 @@ let scanOcrWorker = null;
 let scanScriptPromise = null;
 let scanLastRaw = '';
 
+const SWIPE_WIDTH = 78;
+let activeSwipe = null;
+let swipeSuppressClickUntil = 0;
+
 const voice = {
   open: false,
   listening: false,
@@ -250,28 +254,38 @@ function entryRowHTML(entry) {
   const category = getCategory(entry.category);
   const sign = entry.type === 'income' ? '+' : '-';
   return `
-    <button class="entry-row" type="button" data-entry-id="${esc(entry.id)}">
-      <span class="cat-icon" style="${categoryStyle(category)}">${icon(category.icon)}</span>
-      <span class="entry-main">
-        <span class="entry-title">${esc(entry.note)}</span>
-        <span class="entry-sub">${esc(category.name)} · ${esc(entry.account)} · ${esc(timeLabel(entry.createdAt))}</span>
-      </span>
-      <span class="entry-amt ${entry.type}">${sign}¥${formatMoney(entry.amount)}</span>
-    </button>`;
+    <div class="swipe-row" data-swipe-row>
+      <button class="swipe-delete" type="button" data-delete-id="${esc(entry.id)}" aria-label="删除${esc(entry.note)}" aria-hidden="true" tabindex="-1">
+        ${icon('trash')}<span>删除</span>
+      </button>
+      <button class="entry-row" type="button" data-entry-id="${esc(entry.id)}">
+        <span class="cat-icon" style="${categoryStyle(category)}">${icon(category.icon)}</span>
+        <span class="entry-main">
+          <span class="entry-title">${esc(entry.note)}</span>
+          <span class="entry-sub">${esc(category.name)} · ${esc(entry.account)} · ${esc(timeLabel(entry.createdAt))}</span>
+        </span>
+        <span class="entry-amt ${entry.type}">${sign}¥${formatMoney(entry.amount)}</span>
+      </button>
+    </div>`;
 }
 
 function detailRowHTML(entry) {
   const category = getCategory(entry.category);
   const sign = entry.type === 'income' ? '+' : '-';
   return `
-    <button class="day-row" type="button" data-entry-id="${esc(entry.id)}">
-      <span class="cat-icon" style="${categoryStyle(category)}">${icon(category.icon)}</span>
-      <span class="entry-main">
-        <span class="entry-title">${esc(entry.note)}</span>
-        <span class="entry-sub">${esc(category.name)} · ${esc(entry.account)} · ${esc(timeLabel(entry.createdAt))}</span>
-      </span>
-      <span class="entry-amt ${entry.type}">${sign}¥${formatMoney(entry.amount)}</span>
-    </button>`;
+    <div class="swipe-row day-swipe" data-swipe-row>
+      <button class="swipe-delete" type="button" data-delete-id="${esc(entry.id)}" aria-label="删除${esc(entry.note)}" aria-hidden="true" tabindex="-1">
+        ${icon('trash')}<span>删除</span>
+      </button>
+      <button class="day-row" type="button" data-entry-id="${esc(entry.id)}">
+        <span class="cat-icon" style="${categoryStyle(category)}">${icon(category.icon)}</span>
+        <span class="entry-main">
+          <span class="entry-title">${esc(entry.note)}</span>
+          <span class="entry-sub">${esc(category.name)} · ${esc(entry.account)} · ${esc(timeLabel(entry.createdAt))}</span>
+        </span>
+        <span class="entry-amt ${entry.type}">${sign}¥${formatMoney(entry.amount)}</span>
+      </button>
+    </div>`;
 }
 
 function emptyState(title, description, action) {
@@ -282,6 +296,133 @@ function emptyState(title, description, action) {
       <p>${esc(description)}</p>
       ${action ? `<button class="btn btn-primary" type="button" data-action="${esc(action.name)}">${esc(action.label)}</button>` : ''}
     </div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 左滑删除                                                             */
+/* ------------------------------------------------------------------ */
+
+function setSwipeOpen(wrapper, row, open, { animate = true } = {}) {
+  if (!wrapper || !row) return;
+  wrapper.classList.toggle('is-open', open);
+  row.style.transition = animate ? '' : 'none';
+  row.style.transform = open ? `translate3d(-${SWIPE_WIDTH}px, 0, 0)` : 'translate3d(0, 0, 0)';
+  if (!animate) {
+    window.requestAnimationFrame(() => {
+      row.style.transition = '';
+    });
+  }
+  const deleteButton = wrapper.querySelector('.swipe-delete');
+  if (deleteButton) {
+    deleteButton.tabIndex = open ? 0 : -1;
+    deleteButton.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+}
+
+function closeSwipes(except = null) {
+  $$('.swipe-row.is-open').forEach((wrapper) => {
+    if (wrapper === except) return;
+    const row = wrapper.querySelector('.entry-row, .day-row');
+    setSwipeOpen(wrapper, row, false);
+  });
+}
+
+function deleteEntryQuick(id) {
+  const entry = store.entries.find((item) => item.id === id);
+  if (!entry) return;
+  closeSwipes();
+  store.deleteEntry(id);
+  swipeSuppressClickUntil = Date.now() + 400;
+  renderAll();
+  showToast(`已删除「${entry.note}」`, {
+    actionLabel: '撤销',
+    duration: 6500,
+    onAction: () => {
+      const restored = store.addEntry({ ...entry });
+      renderAll();
+      if (restored) showToast('已恢复这笔记录');
+    },
+  });
+}
+
+function beginSwipe(event) {
+  if (activeSwipe) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  if (event.target.closest('[data-delete-id]')) return;
+
+  const row = event.target.closest('.entry-row[data-entry-id], .day-row[data-entry-id]');
+  if (!row) {
+    closeSwipes();
+    return;
+  }
+  const wrapper = row.closest('.swipe-row');
+  if (!wrapper) return;
+
+  closeSwipes(wrapper);
+  const wasOpen = wrapper.classList.contains('is-open');
+  activeSwipe = {
+    pointerId: event.pointerId,
+    row,
+    wrapper,
+    startX: event.clientX,
+    startY: event.clientY,
+    startTranslate: wasOpen ? -SWIPE_WIDTH : 0,
+    wasOpen,
+    horizontal: false,
+    cancelled: false,
+    moved: false,
+  };
+  row.classList.add('is-swiping');
+  row.style.transition = 'none';
+}
+
+function moveSwipe(event) {
+  if (!activeSwipe || event.pointerId !== activeSwipe.pointerId) return;
+  const dx = event.clientX - activeSwipe.startX;
+  const dy = event.clientY - activeSwipe.startY;
+
+  if (!activeSwipe.horizontal) {
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    if (Math.abs(dy) > Math.abs(dx)) {
+      activeSwipe.cancelled = true;
+      return;
+    }
+    activeSwipe.horizontal = true;
+  }
+  if (activeSwipe.cancelled) return;
+
+  if (event.cancelable) event.preventDefault();
+  const next = Math.max(-SWIPE_WIDTH - 14, Math.min(0, activeSwipe.startTranslate + dx));
+  activeSwipe.row.style.transform = `translate3d(${next}px, 0, 0)`;
+  activeSwipe.moved = activeSwipe.moved || Math.abs(dx) > 5;
+}
+
+function endSwipe(event) {
+  if (!activeSwipe) return;
+  if (event && event.pointerId !== activeSwipe.pointerId) return;
+  const swipe = activeSwipe;
+  activeSwipe = null;
+  swipe.row.classList.remove('is-swiping');
+
+  const dx = (event?.clientX ?? swipe.startX) - swipe.startX;
+  const translate = Math.max(-SWIPE_WIDTH - 14, Math.min(0, swipe.startTranslate + dx));
+  let open;
+  if (swipe.cancelled) open = swipe.wasOpen;
+  else if (!swipe.horizontal || Math.abs(dx) < 6) open = false;
+  else open = translate < -SWIPE_WIDTH * 0.45;
+
+  setSwipeOpen(swipe.wrapper, swipe.row, open);
+  if (swipe.moved || swipe.wasOpen || swipe.cancelled) {
+    swipeSuppressClickUntil = Date.now() + 400;
+  }
+}
+
+function cancelSwipe() {
+  if (!activeSwipe) return;
+  const swipe = activeSwipe;
+  activeSwipe = null;
+  swipe.row.classList.remove('is-swiping');
+  setSwipeOpen(swipe.wrapper, swipe.row, swipe.wasOpen);
 }
 
 /* ------------------------------------------------------------------ */
@@ -595,6 +736,7 @@ function updateInstallCard() {
 
 function showView(name) {
   if (!views.includes(name)) name = 'home';
+  closeSwipes();
   currentView = name;
   document.body.dataset.view = name;
 
@@ -719,6 +861,7 @@ function openEntrySheet({ entry = null, prefill = null } = {}) {
 }
 
 function openEntrySheetById(id) {
+  closeSwipes();
   const entry = store.entries.find((item) => item.id === id);
   if (entry) openEntrySheet({ entry });
 }
@@ -1986,6 +2129,20 @@ function bindEvents() {
   });
 
   document.addEventListener('click', (event) => {
+    const deleteButton = event.target.closest('[data-delete-id]');
+    if (deleteButton) {
+      deleteEntryQuick(deleteButton.dataset.deleteId);
+      return;
+    }
+
+    if (Date.now() < swipeSuppressClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
+    if (!event.target.closest('.swipe-row')) closeSwipes();
+
     const voiceButton = event.target.closest('[data-voice]');
     if (voiceButton) {
       startVoice();
@@ -2009,6 +2166,14 @@ function bindEvents() {
     const row = event.target.closest('[data-entry-id]');
     if (row) openEntrySheetById(row.dataset.entryId);
   });
+
+  document.addEventListener('pointerdown', beginSwipe, { passive: true });
+  window.addEventListener('pointermove', moveSwipe, { passive: false });
+  window.addEventListener('pointerup', endSwipe);
+  window.addEventListener('pointercancel', cancelSwipe);
+  window.addEventListener('scroll', () => {
+    if (!activeSwipe) closeSwipes();
+  }, { passive: true });
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
