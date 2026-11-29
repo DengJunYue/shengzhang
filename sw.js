@@ -1,5 +1,5 @@
 /* 声账 · 离线缓存 */
-const CACHE = 'shengzhang-v10';
+const CACHE = 'shengzhang-v11';
 const ASSETS = [
   './',
   './index.html',
