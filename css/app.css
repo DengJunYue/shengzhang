@@ -684,6 +684,56 @@ svg {
   gap: 7px;
 }
 
+.swipe-row {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 17px;
+  background: var(--surface);
+}
+
+.entry-list > .swipe-row {
+  box-shadow: var(--shadow-sm);
+}
+
+.swipe-delete {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 78px;
+  color: var(--cream);
+  background: var(--danger);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.swipe-delete .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.swipe-row .entry-row,
+.swipe-row .day-row {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.16s ease;
+  box-shadow: none;
+}
+
+.swipe-row.is-swiping .entry-row,
+.swipe-row.is-swiping .day-row {
+  transition: none;
+  user-select: none;
+}
+
 .entry-row {
   display: flex;
   align-items: center;
@@ -1088,10 +1138,16 @@ svg {
   width: 100%;
   padding: 10px 13px;
   text-align: left;
+  border-bottom: 0;
+  background: var(--surface);
+}
+
+.day-swipe {
+  border-radius: 0;
   border-bottom: 1px solid rgba(229, 223, 210, 0.6);
 }
 
-.day-row:last-child {
+.day-rows .swipe-row:last-child {
   border-bottom: 0;
 }
 
