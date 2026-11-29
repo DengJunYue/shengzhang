@@ -71,12 +71,15 @@ const voice = {
   count: 0,
   stopping: false,
   started: false,
+  ended: false,
+  retryCount: 0,
   lastText: '',
   lastFocus: null,
   startTimer: null,
   restartTimer: null,
   clearTimer: null,
   closeTimer: null,
+  resultTimer: null,
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -1439,6 +1442,7 @@ function openVoiceOverlay() {
 
 function startRecognition() {
   if (!voice.open || !voice.listening) return;
+  window.clearTimeout(voice.resultTimer);
   let recognition;
   try {
     recognition = new SpeechRecognitionClass();
@@ -1453,6 +1457,7 @@ function startRecognition() {
   recognition.maxAlternatives = 1;
   voice.recognition = recognition;
   voice.started = false;
+  voice.ended = false;
 
   recognition.onstart = () => {
     if (voice.recognition !== recognition || !voice.open) return;
@@ -1460,12 +1465,20 @@ function startRecognition() {
     window.clearTimeout(voice.startTimer);
     $('#voiceStatus').textContent = voice.count > 0 ? '继续听…' : '正在听…';
     $('#voiceOverlay').classList.remove('is-idle');
+
+    window.clearTimeout(voice.resultTimer);
+    voice.resultTimer = window.setTimeout(() => {
+      if (!voice.open || voice.recognition !== recognition || !voice.listening || voice.finalReceived || voice.stopping) return;
+      $('#voiceStatus').textContent = '没有收到声音，重新连接…';
+      try { recognition.abort(); } catch { /* ignore */ }
+    }, 7000);
   };
 
   recognition.onresult = (event) => {
     if (voice.recognition !== recognition) return;
     voice.started = true;
     window.clearTimeout(voice.startTimer);
+    window.clearTimeout(voice.resultTimer);
     let finalText = '';
     let interimText = '';
     for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -1492,6 +1505,7 @@ function startRecognition() {
   recognition.onerror = (event) => {
     if (voice.recognition !== recognition) return;
     window.clearTimeout(voice.startTimer);
+    window.clearTimeout(voice.resultTimer);
     if (!voice.open) return;
     const error = event.error || '';
     if (error === 'aborted') return;
@@ -1500,10 +1514,14 @@ function startRecognition() {
         $('#voiceStatus').textContent = '没听清，继续…';
         return;
       }
-      showVoiceError('没有听到声音', '靠近一点，再说一次；也可以直接改用打字。');
-      window.setTimeout(() => {
-        if (voice.open) closeVoice({ notify: false });
-      }, 2200);
+      // 不在这里直接失败：交给 onend 自动换一个识别实例重试。
+      $('#voiceStatus').textContent = '没听清，准备重试…';
+      window.clearTimeout(voice.restartTimer);
+      voice.restartTimer = window.setTimeout(() => {
+        if (voice.open && voice.recognition === recognition && voice.listening && !voice.ended) {
+          try { recognition.abort(); } catch { /* ignore */ }
+        }
+      }, 1200);
       return;
     }
     if (error === 'not-allowed' || error === 'service-not-allowed') {
@@ -1523,7 +1541,9 @@ function startRecognition() {
 
   recognition.onend = () => {
     if (voice.recognition !== recognition) return;
+    voice.ended = true;
     window.clearTimeout(voice.startTimer);
+    window.clearTimeout(voice.resultTimer);
     if (!voice.open) return;
     if (voice.stopping) {
       if (!voice.finalReceived) {
@@ -1539,6 +1559,23 @@ function startRecognition() {
       return;
     }
     if (voice.listening && !voice.continuous && !voice.finalReceived) {
+      if (voice.retryCount < 1) {
+        voice.retryCount += 1;
+        voice.listening = true;
+        $('#voiceStatus').textContent = '重新连接麦克风…';
+        $('#voiceTranscript').textContent = '这次没有收到声音，正在自动重试';
+        $('#voiceTranscript').classList.add('is-placeholder');
+        $('#voiceTip').textContent = '请再说一次，我在重新听';
+        window.clearTimeout(voice.restartTimer);
+        voice.restartTimer = window.setTimeout(() => {
+          if (!voice.open || !voice.listening || voice.stopping) return;
+          const transcript = $('#voiceTranscript');
+          transcript.textContent = '说吧，我在听';
+          transcript.classList.add('is-placeholder');
+          startRecognition();
+        }, 500);
+        return;
+      }
       voice.listening = false;
       showVoiceError('没有听到内容', '再说一次；也可以直接改用打字。');
       window.setTimeout(() => {
@@ -1595,6 +1632,8 @@ function startVoice() {
   voice.count = 0;
   voice.stopping = false;
   voice.started = false;
+  voice.ended = false;
+  voice.retryCount = 0;
   voice.lastText = '';
   voice.lastFocus = null;
   openVoiceOverlay();
@@ -1662,7 +1701,6 @@ function handleVoiceFinal(text) {
   $('#voiceTranscript').classList.remove('is-placeholder');
   $('#voiceTip').textContent = '已自动入账，正在为你收起';
   $('#voiceOverlay').classList.add('is-idle');
-  try { voice.recognition?.stop(); } catch { /* ignore */ }
   window.clearTimeout(voice.closeTimer);
   voice.closeTimer = window.setTimeout(() => closeVoice({ notify: true }), 1000);
 }
@@ -1677,6 +1715,7 @@ function voiceSummary(items) {
 
 function showVoiceError(status, tip) {
   window.clearTimeout(voice.startTimer);
+  window.clearTimeout(voice.resultTimer);
   voice.started = false;
   voice.listening = false;
   const overlay = $('#voiceOverlay');
@@ -1691,6 +1730,7 @@ function showVoiceError(status, tip) {
 function stopVoice() {
   if (!voice.open) return;
   window.clearTimeout(voice.startTimer);
+  window.clearTimeout(voice.resultTimer);
   if (!voice.listening) {
     closeVoice({ notify: voice.sessionAdded.length > 0 });
     return;
@@ -1711,6 +1751,7 @@ function stopVoice() {
 
 function closeVoice({ notify = true } = {}) {
   window.clearTimeout(voice.startTimer);
+  window.clearTimeout(voice.resultTimer);
   window.clearTimeout(voice.restartTimer);
   window.clearTimeout(voice.clearTimer);
   window.clearTimeout(voice.closeTimer);
@@ -1720,7 +1761,7 @@ function closeVoice({ notify = true } = {}) {
   voice.started = false;
   const recognition = voice.recognition;
   voice.recognition = null;
-  if (recognition) {
+  if (recognition && !voice.ended) {
     try { recognition.abort(); } catch { /* ignore */ }
   }
 
