@@ -887,7 +887,7 @@ function resetScanView() {
   $('#scanProgressBar').style.width = '2%';
   $('#scanPercent').textContent = '0%';
   $('#scanStatus').textContent = '正在准备识别…';
-  $('#scanProgressTip').textContent = '首次使用需要加载中文识别模型，请稍等';
+  $('#scanProgressTip').textContent = '首次使用需要加载中文识别模型，网络慢时约 1 分钟';
   $('#scanSave').textContent = '记入所选';
   setScanView('pick');
 }
@@ -916,7 +916,7 @@ function scanLogger() {
       updateScanProgress(
         fromCache ? '正在读取中文识别模型…' : '正在加载中文识别模型…',
         progress,
-        fromCache ? '模型已缓存，很快就绪' : '首次使用需要加载约 16MB，之后会从本地缓存读取',
+        fromCache ? '模型已缓存，很快就绪' : '首次使用需要加载约 16MB，网络慢时约 1 分钟，之后会从本地缓存读取',
       );
     } else if (/initializing/i.test(status)) {
       updateScanProgress('正在准备识别…', progress, '马上开始读取截图文字');
@@ -1119,7 +1119,7 @@ async function runScanOcr(file) {
   $('#scanProgressBar').style.width = '2%';
   $('#scanPercent').textContent = '0%';
   $('#scanStatus').textContent = '正在准备图片…';
-  $('#scanProgressTip').textContent = '首次使用需要加载中文识别模型，请稍等';
+  $('#scanProgressTip').textContent = '首次使用需要加载中文识别模型，网络慢时约 1 分钟';
   setScanView('progress');
 
   try {
