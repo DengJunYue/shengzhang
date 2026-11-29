@@ -302,28 +302,26 @@ function emptyState(title, description, action) {
 /* 左滑删除                                                             */
 /* ------------------------------------------------------------------ */
 
-function setSwipeOpen(wrapper, row, open, { animate = true } = {}) {
-  if (!wrapper || !row) return;
+function setSwipeOpen(wrapper, open, { animate = true } = {}) {
+  if (!wrapper) return;
   wrapper.classList.toggle('is-open', open);
-  row.style.transition = animate ? '' : 'none';
-  row.style.transform = open ? `translate3d(-${SWIPE_WIDTH}px, 0, 0)` : 'translate3d(0, 0, 0)';
+  const deleteButton = wrapper.querySelector('.swipe-delete');
+  if (!deleteButton) return;
+  deleteButton.style.transition = animate ? '' : 'none';
+  deleteButton.style.transform = open ? 'translate3d(0, 0, 0)' : 'translate3d(100%, 0, 0)';
   if (!animate) {
     window.requestAnimationFrame(() => {
-      row.style.transition = '';
+      deleteButton.style.transition = '';
     });
   }
-  const deleteButton = wrapper.querySelector('.swipe-delete');
-  if (deleteButton) {
-    deleteButton.tabIndex = open ? 0 : -1;
-    deleteButton.setAttribute('aria-hidden', open ? 'false' : 'true');
-  }
+  deleteButton.tabIndex = open ? 0 : -1;
+  deleteButton.setAttribute('aria-hidden', open ? 'false' : 'true');
 }
 
 function closeSwipes(except = null) {
   $$('.swipe-row.is-open').forEach((wrapper) => {
     if (wrapper === except) return;
-    const row = wrapper.querySelector('.entry-row, .day-row');
-    setSwipeOpen(wrapper, row, false);
+    setSwipeOpen(wrapper, false);
   });
 }
 
@@ -364,16 +362,16 @@ function beginSwipe(event) {
     pointerId: event.pointerId,
     row,
     wrapper,
+    deleteButton: wrapper.querySelector('.swipe-delete'),
     startX: event.clientX,
     startY: event.clientY,
-    startTranslate: wasOpen ? -SWIPE_WIDTH : 0,
+    startTranslate: wasOpen ? 0 : SWIPE_WIDTH,
     wasOpen,
     horizontal: false,
     cancelled: false,
     moved: false,
   };
-  row.classList.add('is-swiping');
-  row.style.transition = 'none';
+  wrapper.classList.add('is-swiping');
 }
 
 function moveSwipe(event) {
@@ -389,11 +387,11 @@ function moveSwipe(event) {
     }
     activeSwipe.horizontal = true;
   }
-  if (activeSwipe.cancelled) return;
+  if (activeSwipe.cancelled || !activeSwipe.deleteButton) return;
 
   if (event.cancelable) event.preventDefault();
-  const next = Math.max(-SWIPE_WIDTH - 14, Math.min(0, activeSwipe.startTranslate + dx));
-  activeSwipe.row.style.transform = `translate3d(${next}px, 0, 0)`;
+  const next = Math.max(0, Math.min(SWIPE_WIDTH, activeSwipe.startTranslate + dx));
+  activeSwipe.deleteButton.style.transform = `translate3d(${next}px, 0, 0)`;
   activeSwipe.moved = activeSwipe.moved || Math.abs(dx) > 5;
 }
 
@@ -402,16 +400,16 @@ function endSwipe(event) {
   if (event && event.pointerId !== activeSwipe.pointerId) return;
   const swipe = activeSwipe;
   activeSwipe = null;
-  swipe.row.classList.remove('is-swiping');
+  swipe.wrapper.classList.remove('is-swiping');
 
   const dx = (event?.clientX ?? swipe.startX) - swipe.startX;
-  const translate = Math.max(-SWIPE_WIDTH - 14, Math.min(0, swipe.startTranslate + dx));
+  const translate = Math.max(0, Math.min(SWIPE_WIDTH, swipe.startTranslate + dx));
   let open;
   if (swipe.cancelled) open = swipe.wasOpen;
   else if (!swipe.horizontal || Math.abs(dx) < 6) open = false;
-  else open = translate < -SWIPE_WIDTH * 0.45;
+  else open = translate < SWIPE_WIDTH * 0.55;
 
-  setSwipeOpen(swipe.wrapper, swipe.row, open);
+  setSwipeOpen(swipe.wrapper, open);
   if (swipe.moved || swipe.wasOpen || swipe.cancelled) {
     swipeSuppressClickUntil = Date.now() + 400;
   }
@@ -421,8 +419,8 @@ function cancelSwipe() {
   if (!activeSwipe) return;
   const swipe = activeSwipe;
   activeSwipe = null;
-  swipe.row.classList.remove('is-swiping');
-  setSwipeOpen(swipe.wrapper, swipe.row, swipe.wasOpen);
+  swipe.wrapper.classList.remove('is-swiping');
+  setSwipeOpen(swipe.wrapper, swipe.wasOpen);
 }
 
 /* ------------------------------------------------------------------ */
