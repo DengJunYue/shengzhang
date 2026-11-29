@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F0E7">
+  <meta name="description" content="声账：说一句话，自动识别金额、分类和日期，帮你把日常收支记清楚。">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="声账">
+  <title>声账 · 说一句，就记好了</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body data-view="home">
+  <div class="app-shell">
+    <main class="app-main">
+      <!-- 记账 -->
+      <section class="view is-active" data-view="home" aria-label="记账">
+        <header class="home-head">
+          <div class="brand">
+            <span class="brand-mark">声</span>
+            <span class="brand-name">声账</span>
+            <span class="demo-badge" id="demoBadge" hidden>演示数据</span>
+          </div>
+          <button class="round-btn" id="openSettings" type="button" aria-label="打开设置">
+            <svg class="icon"><use href="#i-settings"></use></svg>
+          </button>
+        </header>
+
+        <div class="greeting">
+          <p class="eyebrow"><span id="todayDate">11月29日 周六</span><span class="dot">·</span><span id="greetingText">下午好</span></p>
+          <h1>说一句，就记好了</h1>
+        </div>
+
+        <section class="month-card" aria-label="本月收支概览">
+          <div class="month-card-top">
+            <span class="month-label" id="monthLabel">2026年11月</span>
+            <button class="month-link" id="goStats" type="button">
+              看统计
+              <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+            </button>
+          </div>
+          <p class="month-caption">本月支出</p>
+          <div class="month-amount" aria-live="polite">
+            <span class="currency">¥</span><span id="monthExpenseInt">0</span><span class="amount-dec" id="monthExpenseDec">.00</span>
+          </div>
+          <div class="month-meta">
+            <div><span>收入</span><strong id="monthIncome">¥0.00</strong></div>
+            <div><span>结余</span><strong id="monthBalance">¥0.00</strong></div>
+            <div><span>笔数</span><strong id="monthCount">0</strong></div>
+          </div>
+          <div class="budget" id="budgetBlock" hidden>
+            <div class="budget-top"><span>月预算</span><span id="budgetText">未设置</span></div>
+            <div class="budget-track"><i id="budgetFill"></i></div>
+          </div>
+          <span class="card-orbit card-orbit-a" aria-hidden="true"></span>
+          <span class="card-orbit card-orbit-b" aria-hidden="true"></span>
+        </section>
+
+        <section class="voice-zone" aria-label="语音记账">
+          <div class="mic-wrap">
+            <span class="pulse pulse-a" aria-hidden="true"></span>
+            <span class="pulse pulse-b" aria-hidden="true"></span>
+            <button class="mic-btn" id="micBtn" type="button" aria-label="开始语音记账">
+              <svg class="icon"><use href="#i-mic"></use></svg>
+            </button>
+            <span class="mic-badge" aria-hidden="true"></span>
+          </div>
+          <p class="voice-title">点一下，说一句</p>
+          <p class="voice-desc">金额、分类、日期，自动记好</p>
+          <div class="examples" aria-label="示例">
+            <button type="button" class="example-chip" data-example="午饭花了38">午饭花了38</button>
+            <button type="button" class="example-chip" data-example="昨天打车26，用微信">昨天打车26</button>
+            <button type="button" class="example-chip" data-example="工资到账8000">工资到账8000</button>
+          </div>
+        </section>
+
+        <div class="mode-bar">
+          <button class="mode-btn" id="textEntryBtn" type="button">
+            <svg class="icon"><use href="#i-keyboard"></use></svg>
+            打字记一笔
+          </button>
+          <span class="mode-divider" aria-hidden="true"></span>
+          <button class="mode-btn is-accent" id="scanEntryBtn" type="button">
+            <svg class="icon"><use href="#i-scan"></use></svg>
+            截图记账
+          </button>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>今天</h2>
+            <p id="todaySummary">还没有记录</p>
+          </div>
+          <button class="link-btn" id="viewAll" type="button">全部明细 <svg class="icon"><use href="#i-chevron-right"></use></svg></button>
+        </div>
+        <div class="entry-list" id="todayList"></div>
+      </section>
+
+      <!-- 明细 -->
+      <section class="view" data-view="detail" aria-label="明细">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">每一笔，都算数</p>
+            <h1>明细</h1>
+          </div>
+          <div class="page-head-actions">
+            <span class="page-count" id="detailCount">0 笔</span>
+            <button class="page-mic" type="button" data-voice aria-label="语音记账">
+              <svg class="icon"><use href="#i-mic"></use></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="month-switch">
+          <button class="month-arrow" id="detailPrev" type="button" aria-label="上个月">
+            <svg class="icon"><use href="#i-chevron-left"></use></svg>
+          </button>
+          <button class="month-current" id="detailMonth" type="button" aria-label="回到本月">2026年11月</button>
+          <button class="month-arrow" id="detailNext" type="button" aria-label="下个月">
+            <svg class="icon"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </div>
+
+        <div class="summary-strip">
+          <div><span>支出</span><strong id="detailExpense">¥0.00</strong></div>
+          <div><span>收入</span><strong class="income" id="detailIncome">¥0.00</strong></div>
+          <div><span>结余</span><strong id="detailBalance">¥0.00</strong></div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-pills" id="detailFilters" role="group" aria-label="筛选类型">
+            <button class="filter-pill is-active" data-filter="all" type="button">全部</button>
+            <button class="filter-pill" data-filter="expense" type="button">支出</button>
+            <button class="filter-pill" data-filter="income" type="button">收入</button>
+          </div>
+          <label class="search-field">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <input id="detailSearch" type="search" placeholder="搜索备注" autocomplete="off">
+          </label>
+        </div>
+
+        <div id="detailList" class="detail-list"></div>
+      </section>
+
+      <!-- 统计 -->
+      <section class="view" data-view="stats" aria-label="统计">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">看看钱都去哪了</p>
+            <h1>统计</h1>
+          </div>
+          <button class="page-mic" type="button" data-voice aria-label="语音记账">
+            <svg class="icon"><use href="#i-mic"></use></svg>
+          </button>
+        </header>
+
+        <div class="month-switch">
+          <button class="month-arrow" id="statsPrev" type="button" aria-label="上个月">
+            <svg class="icon"><use href="#i-chevron-left"></use></svg>
+          </button>
+          <button class="month-current" id="statsMonth" type="button" aria-label="回到本月">2026年11月</button>
+          <button class="month-arrow" id="statsNext" type="button" aria-label="下个月">
+            <svg class="icon"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </div>
+
+        <section class="chart-card">
+          <div class="chart-head">
+            <div>
+              <p class="chart-title">支出构成</p>
+              <p class="chart-sub" id="chartSub">还没有支出</p>
+            </div>
+            <span class="chart-total" id="chartTotal">¥0.00</span>
+          </div>
+          <div class="donut-wrap">
+            <svg class="donut" id="donut" viewBox="0 0 140 140" role="img" aria-label="支出分类环形图"></svg>
+            <div class="donut-center">
+              <span>本月支出</span>
+              <strong id="donutTotal">¥0</strong>
+            </div>
+          </div>
+          <div class="legend" id="categoryLegend"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title">
+            <h2>近 7 天支出</h2>
+            <span id="weekTotal">¥0.00</span>
+          </div>
+          <div class="week-bars" id="weekBars"></div>
+        </section>
+
+        <section class="card" id="incomeCard">
+          <div class="card-title">
+            <h2>收入构成</h2>
+            <span id="incomeTotal">¥0.00</span>
+          </div>
+          <div class="income-list" id="incomeList"></div>
+        </section>
+      </section>
+
+      <!-- 我的 -->
+      <section class="view" data-view="settings" aria-label="我的">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">偏好与数据</p>
+            <h1>我的</h1>
+          </div>
+          <button class="page-mic" type="button" data-voice aria-label="语音记账">
+            <svg class="icon"><use href="#i-mic"></use></svg>
+          </button>
+        </header>
+
+        <div class="profile-card">
+          <div class="profile-logo">声</div>
+          <div class="profile-copy">
+            <strong>声账</strong>
+            <p>说一句，就记好了</p>
+          </div>
+          <span class="local-pill">本机存储</span>
+        </div>
+
+        <section class="settings-card install-card" id="installCard">
+          <h2>安装到手机</h2>
+          <div class="install-hero">
+            <span class="install-icon"><svg class="icon"><use href="#i-comm"></use></svg></span>
+            <div>
+              <strong id="installTitle">像 App 一样使用</strong>
+              <small id="installDesc">添加到主屏幕，打开后没有浏览器地址栏</small>
+            </div>
+          </div>
+          <div class="install-steps" id="installSteps">
+            <p>iPhone 用 Safari，Android 用 Chrome / Edge 打开本页，再按下面的提示添加。</p>
+          </div>
+          <button class="btn btn-primary btn-wide" id="installBtn" type="button" hidden>安装到主屏幕</button>
+          <small class="install-hint" id="installHint">安装不会上传你的账目，数据仍只保存在这台手机。</small>
+        </section>
+
+        <section class="settings-card">
+          <h2>记账偏好</h2>
+          <div class="setting-row">
+            <div class="setting-copy"><span>默认账户</span><small>没说账户时用它</small></div>
+            <select class="setting-select" id="settingAccount" aria-label="默认账户"></select>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><span>连续语音</span><small>说完一笔，继续听下一笔</small></div>
+            <label class="switch">
+              <input type="checkbox" id="settingContinuous">
+              <i aria-hidden="true"></i>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><span>每月预算</span><small>显示本月预算进度</small></div>
+            <label class="budget-input">
+              <span>¥</span>
+              <input id="settingBudget" type="number" inputmode="decimal" min="0" step="100" placeholder="未设置" aria-label="每月预算">
+            </label>
+          </div>
+        </section>
+
+        <section class="settings-card">
+          <h2>数据</h2>
+          <button class="setting-link" id="exportCsv" type="button">
+            <span class="setting-link-icon"><svg class="icon"><use href="#i-download"></use></svg></span>
+            <span class="setting-link-copy"><strong>导出 CSV</strong><small>用 Excel 或 Numbers 打开</small></span>
+            <svg class="icon chevron"><use href="#i-chevron-right"></use></svg>
+          </button>
+          <button class="setting-link" id="exportJson" type="button">
+            <span class="setting-link-icon"><svg class="icon"><use href="#i-archive"></use></svg></span>
+            <span class="setting-link-copy"><strong>导出完整备份</strong><small>换手机、换浏览器时用</small></span>
+            <svg class="icon chevron"><use href="#i-chevron-right"></use></svg>
+          </button>
+          <button class="setting-link" id="importJson" type="button">
+            <span class="setting-link-icon"><svg class="icon"><use href="#i-upload"></use></svg></span>
+            <span class="setting-link-copy"><strong>导入备份</strong><small>会替换当前所有记录</small></span>
+            <svg class="icon chevron"><use href="#i-chevron-right"></use></svg>
+          </button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <button class="setting-link danger" id="clearAll" type="button">
+            <span class="setting-link-icon"><svg class="icon"><use href="#i-trash"></use></svg></span>
+            <span class="setting-link-copy"><strong>清空所有记录</strong><small>此操作不可恢复</small></span>
+            <svg class="icon chevron"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </section>
+
+        <section class="about-card">
+          <div class="about-head">
+            <h2>关于语音</h2>
+            <span class="speech-dot" id="speechDot"></span>
+          </div>
+          <p id="speechStatus">正在检查浏览器语音能力…</p>
+          <p class="muted">语音识别由浏览器提供，首次使用需要允许麦克风。遇到不支持的情况，可以直接打字，识别规则完全一样。</p>
+          <p class="version">声账 v1.1 · 数据仅保存在本机浏览器</p>
+        </section>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="主导航">
+      <a class="tab is-active" href="#home" data-tab="home">
+        <span class="tab-icon"><svg class="icon"><use href="#i-wallet"></use></svg></span>
+        <span>记账</span>
+      </a>
+      <a class="tab" href="#detail" data-tab="detail">
+        <span class="tab-icon"><svg class="icon"><use href="#i-list"></use></svg></span>
+        <span>明细</span>
+      </a>
+      <a class="tab" href="#stats" data-tab="stats">
+        <span class="tab-icon"><svg class="icon"><use href="#i-chart"></use></svg></span>
+        <span>统计</span>
+      </a>
+      <a class="tab" href="#settings" data-tab="settings">
+        <span class="tab-icon"><svg class="icon"><use href="#i-user"></use></svg></span>
+        <span>我的</span>
+      </a>
+    </nav>
+  </div>
+
+  <!-- 语音浮层 -->
+  <div class="voice-overlay" id="voiceOverlay" aria-hidden="true">
+    <div class="voice-panel" role="dialog" aria-modal="true" aria-labelledby="voiceStatus">
+      <button class="voice-close" id="voiceClose" type="button" aria-label="关闭语音">
+        <svg class="icon"><use href="#i-x"></use></svg>
+      </button>
+      <p class="voice-status" id="voiceStatus">正在听…</p>
+      <div class="wave" id="wave" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <p class="voice-transcript" id="voiceTranscript">说吧，我在听</p>
+      <p class="voice-tip" id="voiceTip">说完会自动入账，不用再点</p>
+      <div class="voice-actions">
+        <button class="btn btn-primary" id="voiceStop" type="button">说完了</button>
+        <button class="btn btn-ghost" id="voiceType" type="button">改用打字</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
+
+  <!-- 编辑 / 手动记账 -->
+  <section class="sheet" id="entrySheet" role="dialog" aria-modal="true" aria-labelledby="entryTitle" aria-hidden="true">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head">
+      <button class="sheet-text" id="entryCancel" type="button">取消</button>
+      <h2 id="entryTitle">记一笔</h2>
+      <button class="sheet-text primary" id="entrySave" type="button">保存</button>
+    </header>
+    <div class="sheet-body">
+      <div class="type-toggle" id="entryTypeToggle">
+        <button class="is-active" data-type="expense" type="button">支出</button>
+        <button data-type="income" type="button">收入</button>
+      </div>
+      <label class="amount-field">
+        <span class="amount-currency">¥</span>
+        <input id="entryAmount" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="金额">
+      </label>
+      <p class="field-label">分类</p>
+      <div class="category-grid" id="entryCategories"></div>
+      <label class="field">
+        <span>备注</span>
+        <input id="entryNote" maxlength="80" placeholder="例如：午饭 · 牛肉面" autocomplete="off">
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>日期</span>
+          <input id="entryDate" type="date">
+        </label>
+        <label class="field">
+          <span>账户</span>
+          <select id="entryAccount"></select>
+        </label>
+      </div>
+      <button class="delete-btn" id="entryDelete" type="button" hidden>
+        <svg class="icon"><use href="#i-trash"></use></svg>
+        删除这笔
+      </button>
+    </div>
+  </section>
+
+  <!-- 打字记账 -->
+  <section class="sheet quick-sheet" id="quickSheet" role="dialog" aria-modal="true" aria-labelledby="quickTitle" aria-hidden="true">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head">
+      <button class="sheet-text" id="quickCancel" type="button">取消</button>
+      <h2 id="quickTitle">打字记一笔</h2>
+      <span class="sheet-head-space"></span>
+    </header>
+    <div class="sheet-body">
+      <textarea class="quick-text" id="quickText" rows="3" placeholder="午饭 38，打车 26&#10;支持一句话记多笔"></textarea>
+      <div class="parse-preview" id="quickPreview">
+        <span class="preview-empty">会自动识别金额、分类和日期</span>
+      </div>
+      <p class="quick-tip">说「昨天」「用微信」「三十八块五」也能识别</p>
+      <button class="btn btn-primary btn-wide" id="quickParse" type="button">识别并记账</button>
+    </div>
+  </section>
+
+  <!-- 截图记账 -->
+  <section class="sheet scan-sheet" id="scanSheet" role="dialog" aria-modal="true" aria-labelledby="scanTitle" aria-hidden="true">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head">
+      <button class="sheet-text" id="scanCancel" type="button">取消</button>
+      <h2 id="scanTitle">截图记账</h2>
+      <span class="sheet-head-space"></span>
+    </header>
+    <div class="sheet-body scan-body">
+      <input type="file" id="scanFile" accept="image/*" hidden>
+
+      <div id="scanPickView">
+        <div class="scan-drop" id="scanDrop">
+          <div class="scan-illustration">
+            <span class="scan-paper"><svg class="icon"><use href="#i-receipt"></use></svg></span>
+            <span class="scan-camera"><svg class="icon"><use href="#i-camera"></use></svg></span>
+          </div>
+          <strong>丢一张微信账单截图进来</strong>
+          <p>支持账单列表、转账详情、支付成功页<br>也可以拖拽图片，或按 Ctrl+V 粘贴</p>
+          <button class="btn btn-primary" id="scanPickBtn" type="button">选择截图</button>
+          <small>图片只在你的浏览器里识别，不会上传</small>
+        </div>
+        <div class="scan-note">
+          <span class="scan-note-icon"><svg class="icon"><use href="#i-spark"></use></svg></span>
+          <p>识别后可以先核对、改分类，再一键记入。首次使用需要加载约 16MB 的中文识别模型。</p>
+        </div>
+      </div>
+
+      <div id="scanProgressView" hidden>
+        <div class="scan-preview-wrap">
+          <img id="scanPreview" alt="待识别的账单截图">
+        </div>
+        <div class="scan-status-row">
+          <span id="scanStatus">正在准备识别…</span>
+          <span id="scanPercent">0%</span>
+        </div>
+        <div class="scan-progress"><i id="scanProgressBar"></i></div>
+        <p class="scan-progress-tip" id="scanProgressTip">首次使用需要加载中文识别模型，请稍等</p>
+        <button class="btn btn-ghost btn-wide" id="scanOcrCancel" type="button">取消识别</button>
+      </div>
+
+      <div id="scanResultView" hidden>
+        <div class="scan-result-head">
+          <div>
+            <strong id="scanResultTitle">识别到 2 笔</strong>
+            <small id="scanResultSub">核对金额和分类，再记入</small>
+          </div>
+          <button class="link-btn" id="scanSelectAll" type="button">取消全选</button>
+        </div>
+        <div class="scan-list" id="scanList"></div>
+        <details class="scan-raw">
+          <summary>查看识别到的文字</summary>
+          <pre id="scanRawText"></pre>
+        </details>
+        <div class="scan-actions">
+          <button class="btn btn-ghost" id="scanAgain" type="button">换一张</button>
+          <button class="btn btn-primary" id="scanSave" type="button">记入所选</button>
+        </div>
+      </div>
+
+      <div id="scanErrorView" hidden>
+        <div class="scan-error">
+          <span class="empty-icon"><svg class="icon"><use href="#i-scan"></use></svg></span>
+          <strong id="scanErrorTitle">没识别到账目</strong>
+          <p id="scanErrorDesc">换一张更清晰的截图试试，或者把文字当一句话再识别。</p>
+        </div>
+        <details class="scan-raw">
+          <summary>查看识别到的文字</summary>
+          <pre id="scanErrorRaw"></pre>
+        </details>
+        <div class="scan-actions">
+          <button class="btn btn-ghost" id="scanAgainError" type="button">换一张</button>
+          <button class="btn btn-primary" id="scanTextFallback" type="button">用文字再识别</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"></path>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3.2"></circle>
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.36a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9c.18.61.73 1.04 1.37 1.04H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.96z"></path>
+    </symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+      <path d="M7 17 17 7M9 7h8v8"></path>
+    </symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"></path></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24">
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a2 2 0 0 1 2 2v1"></path>
+      <rect x="3" y="8" width="18" height="12" rx="2.5"></rect>
+      <path d="M3 11h18"></path>
+      <circle cx="17" cy="15.5" r="1"></circle>
+    </symbol>
+    <symbol id="i-list" viewBox="0 0 24 24">
+      <path d="M8 6h13M8 12h13M8 18h13"></path>
+      <circle cx="4" cy="6" r="0.8"></circle><circle cx="4" cy="12" r="0.8"></circle><circle cx="4" cy="18" r="0.8"></circle>
+    </symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24">
+      <path d="M4 20h16"></path>
+      <path d="M7 20v-6M12 20V8M17 20v-9"></path>
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <circle cx="12" cy="8" r="3.5"></circle>
+      <path d="M5 20c.6-3.5 3.3-5.5 7-5.5s6.4 2 7 5.5"></path>
+    </symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24">
+      <rect x="3" y="6" width="18" height="12" rx="2"></rect>
+      <path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M7 13.5h.01M10.5 13.5h.01M14 13.5h.01M17.5 13.5h.01M8 16.5h8"></path>
+    </symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24">
+      <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"></path>
+      <path d="M7 12h10"></path>
+    </symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24">
+      <path d="M4 8.5h3l1.3-2.2a1 1 0 0 1 .87-.5h5.66a1 1 0 0 1 .87.5L17 8.5h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"></path>
+      <circle cx="12" cy="14" r="3.5"></circle>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 3.5 13.6 9l5.4 1.7-5.4 1.8L12 18l-1.6-5.5L5 10.7 10.4 9 12 3.5z"></path>
+      <path d="M19 16.5l.5 1.6 1.5.5-1.5.5-.5 1.6-.5-1.6-1.5-.5 1.5-.5.5-1.6z"></path>
+    </symbol>
+    <symbol id="i-food" viewBox="0 0 24 24">
+      <path d="M4 11h16M5.5 11a6.5 6.5 0 0 0 13 0"></path>
+      <path d="M8.5 7.5c0-1.2.8-1.7.8-3M12 7.5c0-1.2.8-1.7.8-3M15.5 7.5c0-1.2.8-1.7.8-3"></path>
+    </symbol>
+    <symbol id="i-transport" viewBox="0 0 24 24">
+      <path d="M5 16.5 6.8 11h10.4L19 16.5"></path>
+      <rect x="4" y="16" width="16" height="3.5" rx="1.2"></rect>
+      <path d="M7 11V8.2A2.2 2.2 0 0 1 9.2 6h5.6A2.2 2.2 0 0 1 17 8.2V11"></path>
+      <circle cx="7.5" cy="19.5" r="1.2"></circle><circle cx="16.5" cy="19.5" r="1.2"></circle>
+    </symbol>
+    <symbol id="i-shopping" viewBox="0 0 24 24">
+      <path d="M6 8h12l1 12H5L6 8z"></path>
+      <path d="M9 8V6a3 3 0 0 1 6 0v2"></path>
+    </symbol>
+    <symbol id="i-home" viewBox="0 0 24 24">
+      <path d="m4 11 8-7 8 7v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9z"></path>
+      <path d="M9.5 21v-6h5v6"></path>
+    </symbol>
+    <symbol id="i-fun" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+      <path d="M8 5v14M16 5v14M3 9h5M16 9h5M3 15h5M16 15h5"></path>
+    </symbol>
+    <symbol id="i-health" viewBox="0 0 24 24">
+      <path d="M20.8 5.7a5.1 5.1 0 0 0-7.2 0L12 7.3l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2L12 21l8.8-8.1a5.1 5.1 0 0 0 0-7.2z"></path>
+      <path d="M4.5 12h3l1.5-2.5 2.5 5 1.5-2.5h3.5"></path>
+    </symbol>
+    <symbol id="i-study" viewBox="0 0 24 24">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5v-16z"></path>
+      <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H19"></path>
+    </symbol>
+    <symbol id="i-comm" viewBox="0 0 24 24">
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5"></rect>
+      <path d="M10.5 5h3M11 18.5h2"></path>
+    </symbol>
+    <symbol id="i-social" viewBox="0 0 24 24">
+      <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+      <path d="M5 12v9h14v-9M12 8v13"></path>
+      <path d="M12 8H8a2.5 2.5 0 1 1 0-5c2.2 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-2.2 0-4 5-4 5z"></path>
+    </symbol>
+    <symbol id="i-other" viewBox="0 0 24 24">
+      <circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle>
+    </symbol>
+    <symbol id="i-salary" viewBox="0 0 24 24">
+      <rect x="3" y="6" width="18" height="13" rx="2.5"></rect>
+      <path d="M3 10h18M8 15h3"></path>
+      <path d="M16.5 3v6M13.8 5.7h4.2"></path>
+    </symbol>
+    <symbol id="i-bonus" viewBox="0 0 24 24">
+      <path d="M12 3.5 13.7 9l5.3 1.7-5.3 1.8L12 18l-1.7-5.5L5 10.7 10.3 9 12 3.5z"></path>
+      <path d="M18.5 16.5l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6.6-1.9z"></path>
+    </symbol>
+    <symbol id="i-refund" viewBox="0 0 24 24">
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3 8.5"></path>
+      <path d="M3 3.5v5h5M12 8v4l3 2"></path>
+    </symbol>
+    <symbol id="i-invest" viewBox="0 0 24 24">
+      <path d="M3 17.5 9 11l4 4 8-9"></path>
+      <path d="M15 6h6v6"></path>
+    </symbol>
+    <symbol id="i-side" viewBox="0 0 24 24">
+      <rect x="3" y="7" width="18" height="13" rx="2"></rect>
+      <path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3h3A2.5 2.5 0 0 1 16 5.5V7M3 12h18"></path>
+    </symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24">
+      <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+      <path d="M5 12v9h14v-9M12 8v13"></path>
+      <path d="M12 8H8a2.5 2.5 0 1 1 0-5c2.2 0 4 5 4 5zm0 0h4a2.5 2.5 0 1 0 0-5c-2.2 0-4 5-4 5z"></path>
+    </symbol>
+    <symbol id="i-other-income" viewBox="0 0 24 24">
+      <rect x="2.5" y="6" width="19" height="12" rx="2"></rect>
+      <circle cx="12" cy="12" r="2.6"></circle>
+      <path d="M6 12h.01M18 12h.01"></path>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="m20 20-3.5-3.5"></path>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 3v12M7 10l5 5 5-5M4 20h16"></path>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+      <path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path>
+    </symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="4" rx="1"></rect>
+      <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"></path>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"></path>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"></path></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24">
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"></path>
+      <path d="M9 8h6M9 12h6"></path>
+    </symbol>
+  </svg>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

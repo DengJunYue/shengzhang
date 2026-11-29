@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="声账图标">
+  <rect width="512" height="512" rx="116" fill="#F6F2E9"/>
+  <rect x="56" y="56" width="400" height="400" rx="104" fill="#23211C"/>
+  <rect x="226" y="130" width="60" height="152" rx="30" fill="#FFF8EC"/>
+  <path d="M188 238v18c0 38 31 69 69 69s69-31 69-69v-18" fill="none" stroke="#FFF8EC" stroke-width="24" stroke-linecap="round"/>
+  <path d="M256 326v44M216 370h80" fill="none" stroke="#FFF8EC" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="357" cy="158" r="19" fill="#E2673B"/>
+</svg>
