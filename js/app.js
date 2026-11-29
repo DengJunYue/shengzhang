@@ -29,6 +29,8 @@ if (demoMode) {
 }
 
 const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const views = ['home', 'detail', 'stats', 'settings'];
 const todayISO = () => toISODate(new Date());
 const currentMonthKey = () => todayISO().slice(0, 7);
@@ -73,6 +75,9 @@ const voice = {
   started: false,
   ended: false,
   retryCount: 0,
+  sessionToken: null,
+  singleton: null,
+  micWarmed: false,
   lastText: '',
   lastFocus: null,
   startTimer: null,
@@ -1445,12 +1450,19 @@ function startRecognition() {
   window.clearTimeout(voice.resultTimer);
   let recognition;
   try {
-    recognition = new SpeechRecognitionClass();
+    if (isIOS) {
+      if (!voice.singleton) voice.singleton = new SpeechRecognitionClass();
+      recognition = voice.singleton;
+    } else {
+      recognition = new SpeechRecognitionClass();
+    }
   } catch {
     showVoiceError('语音启动失败', '请检查浏览器麦克风权限，或者改用打字。');
     return;
   }
 
+  const sessionToken = Symbol('voice-session');
+  voice.sessionToken = sessionToken;
   recognition.lang = 'zh-CN';
   recognition.interimResults = true;
   recognition.continuous = voice.continuous;
@@ -1460,7 +1472,7 @@ function startRecognition() {
   voice.ended = false;
 
   recognition.onstart = () => {
-    if (voice.recognition !== recognition || !voice.open) return;
+    if (voice.sessionToken !== sessionToken || voice.recognition !== recognition || !voice.open) return;
     voice.started = true;
     window.clearTimeout(voice.startTimer);
     $('#voiceStatus').textContent = voice.count > 0 ? '继续听…' : '正在听…';
@@ -1468,14 +1480,14 @@ function startRecognition() {
 
     window.clearTimeout(voice.resultTimer);
     voice.resultTimer = window.setTimeout(() => {
-      if (!voice.open || voice.recognition !== recognition || !voice.listening || voice.finalReceived || voice.stopping) return;
+      if (voice.sessionToken !== sessionToken || !voice.open || voice.recognition !== recognition || !voice.listening || voice.finalReceived || voice.stopping) return;
       $('#voiceStatus').textContent = '没有收到声音，重新连接…';
       try { recognition.abort(); } catch { /* ignore */ }
     }, 7000);
   };
 
   recognition.onresult = (event) => {
-    if (voice.recognition !== recognition) return;
+    if (voice.sessionToken !== sessionToken || voice.recognition !== recognition) return;
     voice.started = true;
     window.clearTimeout(voice.startTimer);
     window.clearTimeout(voice.resultTimer);
@@ -1503,7 +1515,7 @@ function startRecognition() {
   };
 
   recognition.onerror = (event) => {
-    if (voice.recognition !== recognition) return;
+    if (voice.sessionToken !== sessionToken || voice.recognition !== recognition) return;
     window.clearTimeout(voice.startTimer);
     window.clearTimeout(voice.resultTimer);
     if (!voice.open) return;
@@ -1518,7 +1530,7 @@ function startRecognition() {
       $('#voiceStatus').textContent = '没听清，准备重试…';
       window.clearTimeout(voice.restartTimer);
       voice.restartTimer = window.setTimeout(() => {
-        if (voice.open && voice.recognition === recognition && voice.listening && !voice.ended) {
+        if (voice.sessionToken === sessionToken && voice.open && voice.recognition === recognition && voice.listening && !voice.ended) {
           try { recognition.abort(); } catch { /* ignore */ }
         }
       }, 1200);
@@ -1540,7 +1552,7 @@ function startRecognition() {
   };
 
   recognition.onend = () => {
-    if (voice.recognition !== recognition) return;
+    if (voice.sessionToken !== sessionToken || voice.recognition !== recognition) return;
     voice.ended = true;
     window.clearTimeout(voice.startTimer);
     window.clearTimeout(voice.resultTimer);
@@ -1588,7 +1600,7 @@ function startRecognition() {
   // 没有这个看门狗，浮层会一直停在「正在听」，第二次点麦克风也会被 voice.open 挡住。
   window.clearTimeout(voice.startTimer);
   voice.startTimer = window.setTimeout(() => {
-    if (!voice.open || voice.recognition !== recognition || voice.started) return;
+    if (voice.sessionToken !== sessionToken || !voice.open || voice.recognition !== recognition || voice.started) return;
     showVoiceError('麦克风没有响应', '再点一次麦克风试试，或者改用打字。');
     showToast('没有收到麦克风响应，请再试一次');
     window.setTimeout(() => {
@@ -1598,8 +1610,18 @@ function startRecognition() {
 
   try {
     recognition.start();
-  } catch {
+  } catch (error) {
     window.clearTimeout(voice.startTimer);
+    if (isIOS && error?.name === 'InvalidStateError') {
+      voice.sessionToken = null;
+      try { recognition.abort(); } catch { /* ignore */ }
+      voice.singleton = null;
+      voice.ended = true;
+      window.setTimeout(() => {
+        if (voice.open && voice.listening && !voice.stopping) startRecognition();
+      }, 500);
+      return;
+    }
     showVoiceError('语音启动失败', '请稍等一下再点麦克风，或者改用打字。');
     window.setTimeout(() => {
       if (voice.open) closeVoice({ notify: false });
@@ -1607,7 +1629,7 @@ function startRecognition() {
   }
 }
 
-function startVoice() {
+async function startVoice() {
   if (!SpeechRecognitionClass) {
     openQuickSheet('');
     showToast('这个浏览器不支持语音识别，先打字记吧');
@@ -1637,6 +1659,27 @@ function startVoice() {
   voice.lastText = '';
   voice.lastFocus = null;
   openVoiceOverlay();
+
+  // iOS 的 Web Speech 需要先把麦克风音频会话唤醒，否则经常出现「打开了但收不到声音」。
+  if (isIOS && !voice.micWarmed && navigator.mediaDevices?.getUserMedia) {
+    $('#voiceStatus').textContent = '正在打开麦克风…';
+    $('#voiceTip').textContent = '第一次使用需要允许麦克风权限';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      voice.micWarmed = true;
+    } catch {
+      showVoiceError('麦克风没有打开', '请在 iPhone 设置或 Safari 地址栏允许麦克风，然后重新点麦克风。');
+      window.setTimeout(() => {
+        if (voice.open) closeVoice({ notify: false });
+      }, 2800);
+      return;
+    }
+    if (!voice.open || !voice.listening) return;
+    $('#voiceStatus').textContent = '正在听…';
+    $('#voiceTip').textContent = '说完会自动入账，不用再点';
+  }
+
   startRecognition();
 }
 
@@ -1759,10 +1802,14 @@ function closeVoice({ notify = true } = {}) {
   voice.listening = false;
   voice.stopping = true;
   voice.started = false;
+  const wasEnded = voice.ended;
+  voice.ended = false;
+  voice.sessionToken = null;
   const recognition = voice.recognition;
   voice.recognition = null;
-  if (recognition && !voice.ended) {
+  if (recognition && !wasEnded) {
     try { recognition.abort(); } catch { /* ignore */ }
+    if (isIOS) voice.singleton = null;
   }
 
   const overlay = $('#voiceOverlay');
