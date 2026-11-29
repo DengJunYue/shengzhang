@@ -698,7 +698,7 @@ svg {
 
 .swipe-delete {
   position: absolute;
-  z-index: 0;
+  z-index: 2;
   top: 0;
   right: 0;
   bottom: 0;
@@ -710,8 +710,11 @@ svg {
   width: 78px;
   color: var(--cream);
   background: var(--danger);
+  box-shadow: -6px 0 14px rgba(183, 71, 60, 0.16);
   font-size: 9px;
   font-weight: 600;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .swipe-delete .icon {
@@ -719,18 +722,25 @@ svg {
   height: 18px;
 }
 
+.swipe-row.is-open .swipe-delete {
+  transform: translate3d(0, 0, 0);
+}
+
 .swipe-row .entry-row,
 .swipe-row .day-row {
   position: relative;
   z-index: 1;
   touch-action: pan-y;
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.16s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease;
   box-shadow: none;
+}
+
+.swipe-row.is-swiping .swipe-delete {
+  transition: none;
 }
 
 .swipe-row.is-swiping .entry-row,
 .swipe-row.is-swiping .day-row {
-  transition: none;
   user-select: none;
 }
 
